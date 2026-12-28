@@ -18,7 +18,9 @@ const MODULES_ROOT = __dirname + '/../../node_modules/';
 
 const wsServer = startWSServer();
 const obsSocket = new OBSSocket(config.obsWebSocket, config.obsPassword);
-obsSocket.connect();
+obsSocket.on({ scene(data) {
+  console.log(5555555, data);
+} }).connect();
 
 const streamInfoPolling = config.startChat ? createPolling(120000, getStreamInfo, function (streamInfo) {
   wsServer.sendData({ type: 'streamInfo', payload: streamInfo });

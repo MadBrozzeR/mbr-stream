@@ -1,16 +1,35 @@
 import crypto from 'crypto';
 import { MadSocketClient } from 'madsocket';
 import { config } from './config';
-import { ObsMessage, ObsMessageData } from './obs-socket-types';
+import { ObsMessage, ObsMessageData, ObsRequestData, ObsRequestResponseData, ObsRequestType, SceneItem } from './obs-socket-types';
 
 const RECONNECT_DELAY = 10000;
+const REQUEST_DELAY = 1000;
+const OP_VALUE = {
+  HELLO: 0,
+  IDENTIFY: 1,
+  IDENTIFIED: 2,
+  // REIDENTIFY: 3,
+  // UNUSED: 4,
+  EVENT: 5,
+  REQUEST: 6,
+  REQUEST_RESPONSE: 7,
+  REQUEST_BATCH: 8,
+  REQUEST_BATCH_RESPONSE: 9,
+} as const;
+type OpValue = typeof OP_VALUE;
+const EVENT_SUB = {
+  TRANSFORM: 1 << 19,
+  SCENES: 1 << 2,
+  SCENE_ITEMS: 1 << 7,
+};
 
 function handleHello(messageData: ObsMessage<0>) {
-  const result: ObsMessage<1> = {
-    op: 1,
+  const result: ObsMessage<OpValue['IDENTIFY']> = {
+    op: OP_VALUE.IDENTIFY,
     d: {
       rpcVersion: 1,
-      eventSubscriptions: 128,
+      eventSubscriptions: EVENT_SUB.TRANSFORM | EVENT_SUB.SCENES | EVENT_SUB.SCENE_ITEMS,
     },
   };
 
@@ -26,11 +45,29 @@ function handleHello(messageData: ObsMessage<0>) {
 }
 
 type Status = 'idle' | 'connected' | 'active' | 'pending';
+type PendingRequest = {
+  timeout: ReturnType<typeof setTimeout>;
+  type: string;
+  reject: (reason?: any) => void;
+  resolve: (value: any) => void;
+};
+
+type Listeners = {
+  scene?: (value: {
+    name: string;
+    items: SceneItem[];
+  }) => void;
+}
 
 export class OBSSocket {
   socket: MadSocketClient;
   status: Status = 'idle';
   password: string;
+  requestTracker = {
+    currentId: 0,
+    pending: {} as Record<string, PendingRequest>,
+  };
+  listeners: Listeners = {};
 
   constructor(url: string, password: string) {
     const obsSocket = this;
@@ -48,28 +85,61 @@ export class OBSSocket {
         obsSocket.status = 'idle';
         obsSocket.connect(RECONNECT_DELAY);
       },
-      message(message) {
+      message(messageBuffer) {
         try {
-          const messageData: {
+          const message: {
             [K in keyof ObsMessageData]: ObsMessage<K>
-          }[keyof ObsMessageData] = JSON.parse(message.toString());
+          }[keyof ObsMessageData] = JSON.parse(messageBuffer.toString());
 
-          console.log(JSON.stringify(messageData, null, 2));
+          console.log(4444444, JSON.stringify(message, null, 2));
 
-          switch (messageData.op) {
-            case 0:
+          switch (message.op) {
+            case OP_VALUE.HELLO:
               if (obsSocket.status === 'connected') {
-                const response = handleHello(messageData);
+                const response = handleHello(message);
                 obsSocket.send(response, { withStatus: 'connected' });
               }
               break;
-            case 2:
+            case OP_VALUE.IDENTIFIED:
               if (obsSocket.status = 'connected') {
                 obsSocket.status = 'active';
               }
+              obsSocket.request('GetCurrentProgramScene', {}).then(function ({ currentProgramSceneName }) {
+                obsSocket.request('GetSceneItemList', { sceneName: currentProgramSceneName }).then(function (data) {
+                  obsSocket.listeners.scene?.({
+                    name: currentProgramSceneName,
+                    items: data.sceneItems,
+                  });
+                });
+              });
               break;
-            case 8:
-              obsSocket.send({ op: 9, d: messageData.d });
+            case OP_VALUE.REQUEST_RESPONSE:
+              const { requestId, requestType, responseData, requestStatus } = message.d;
+              const pendingRequest = obsSocket.requestTracker.pending[requestId];
+
+              if (pendingRequest) {
+                clearTimeout(pendingRequest.timeout);
+                // const action = pendingRequest[requestType];
+                if (requestStatus.result && requestType === pendingRequest.type) {
+                  pendingRequest.resolve(responseData);
+                } else {
+                  pendingRequest.reject(message.d);
+                }
+                delete obsSocket.requestTracker.pending[requestId];
+              }
+              break;
+            case OP_VALUE.REQUEST_BATCH:
+              obsSocket.send({ op: OP_VALUE.REQUEST_BATCH_RESPONSE, d: message.d });
+              break;
+            case OP_VALUE.EVENT:
+              switch (message.d.eventType) {
+                case 'CurrentProgramSceneChanged':
+                  const { sceneName } = message.d.eventData;
+                  obsSocket.request('GetSceneItemList', { sceneName }).then(function ({ sceneItems }) {
+                    obsSocket.listeners.scene?.({ name: sceneName, items: sceneItems });
+                  });
+                  break;
+              }
               break;
           }
         } catch (error) {
@@ -101,5 +171,32 @@ export class OBSSocket {
           obsSocket.connect(RECONNECT_DELAY);
         });
     }, delay);
+  }
+
+  request<T extends ObsRequestType>(type: T, data: ObsRequestData[T]) {
+    const obsSocket = this;
+    return new Promise<ObsRequestResponseData[T]>(function (resolve, reject) {
+      const currentRequestId = (obsSocket.requestTracker.currentId++).toString();
+      const timeout = setTimeout(function () {
+        const tracker = obsSocket.requestTracker.pending[currentRequestId];
+        if (tracker) {
+          tracker.reject();
+          clearTimeout(tracker.timeout);
+          delete obsSocket.requestTracker.pending[currentRequestId];
+        }
+      }, REQUEST_DELAY);
+      obsSocket.send({ op: OP_VALUE.REQUEST, d: {
+        requestType: type,
+        requestId: currentRequestId,
+        requestData: data,
+      } });
+      const pendingRequest = { timeout, reject, type, resolve };
+      obsSocket.requestTracker.pending[currentRequestId] = pendingRequest;
+    });
+  }
+
+  on(listeners: Listeners) {
+    Object.assign(this.listeners, listeners);
+    return this;
   }
 }

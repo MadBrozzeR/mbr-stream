@@ -16,7 +16,22 @@ export type ObsTransform = {
   cropBottom: number;
   cropLeft: number;
   cropRight: number;
+  cropToBounds: boolean;
   rotation: number;
+};
+
+export type SceneItem = {
+  inputKind: null | string;
+  isGroup: boolean;
+  sceneItemBlendMode: string;
+  sceneItemEnabled: boolean;
+  sceneItemId: number;
+  sceneItemIndex: number;
+  sceneItemLocked: boolean;
+  sourceName: string;
+  sourceType: string;
+  sourceUuid: string;
+  sceneItemTransform: ObsTransform;
 };
 
 export type SceneItemTransformChangedEvent = {
@@ -37,10 +52,95 @@ export type SceneTransitionStartedEvent = {
   };
 };
 
+export type SceneItemCreatedEvent = {
+  eventType: 'SceneItemCreated';
+  eventIntent: 128; // 1 << 7 (SceneItems)
+  eventData: {
+    sceneItemId: number;
+    sceneItemIndex: number;
+    sceneName: string;
+    sceneUuid: string;
+    sourceName: string;
+    sourceUuid: string;
+  };
+};
+
+export type CurrentProgramSceneChangedEvent = {
+  eventType: 'CurrentProgramSceneChanged';
+  eventIntent: 16; // 1 << 4 (Transitions)
+  eventData: {
+    sceneName: string;
+    sceneUuid: string;
+  };
+};
+
+export type SceneItemListReindexedEvent = {
+  eventType: 'SceneItemListReindexed';
+  eventIntent: 128; // 1 << 7 (SceneItems)
+  eventData: {
+    sceneItems: Array<{ sceneItemId: number; sceneItemIndex: number; }>;
+    sceneName: string;
+    sceneUuid: string;
+  };
+};
+
+export type SceneItemRemovedEvent = {
+  eventType: 'SceneItemRemoved';
+  eventIntent: 128; // 1 << 7 (SceneItems)
+  eventData: {
+    sceneItemId: number;
+    sceneName: string;
+    sceneUuid: string;
+    sourceName: string;
+    sourceUuid: string;
+  };
+};
+
+export type ObsRequestData = {
+  GetSceneList: {};
+  GetSceneItemList: { sceneName: string };
+  GetCurrentProgramScene: {};
+};
+
+export type ObsRequestResponseData = {
+  GetSceneList: {
+    currentPreviewSceneName: string | null;
+    currentPreviewSceneUuid: string | null;
+    currentProgramSceneName: string | null;
+    currentProgramSceneUuid: string | null;
+    scenes: Array<{ sceneIndex: number; sceneName: string; sceneUuid: string; }>;
+  };
+  GetSceneItemList: {
+    sceneItems: SceneItem[];
+  };
+  GetCurrentProgramScene: {
+    currentProgramSceneName: string;
+  }
+};
+
+export type ObsRequest<T extends keyof ObsRequestData = keyof ObsRequestData> = {
+  requestId: string;
+  requestType: T;
+  requestData: ObsRequestData[T];
+};
+
+export type ObsRequestResponse<T extends keyof ObsRequestResponseData = keyof ObsRequestResponseData> = {
+  requestId: string;
+  requestStatus: { code: number; result: boolean; };
+  requestType: T;
+  responseData: ObsRequestResponseData[T];
+};
+
+export type ObsRequestType = Extract<keyof ObsRequestData, keyof ObsRequestResponseData>;
+
 // Add more events to this union type as you expand your whiteboard tool
 export type ObsEventPayload =
   | SceneItemTransformChangedEvent
-  | SceneTransitionStartedEvent;
+  | SceneTransitionStartedEvent
+  | SceneItemCreatedEvent
+  | SceneItemRemovedEvent
+  | SceneItemListReindexedEvent
+  | CurrentProgramSceneChangedEvent;
 
 export type ObsMessageData = {
   0: {
@@ -60,6 +160,8 @@ export type ObsMessageData = {
     negotiatedRpcVersion: number;
   };
   5: ObsEventPayload;
+  6: ObsRequest,
+  7: { [K in ObsRequestType]: ObsRequestResponse<K> }[ObsRequestType];
   8: {
     /**
      * Optional string identifier or timestamp sent by OBS. 
