@@ -21,6 +21,7 @@ type Params = {
   onPreview?: MoverParams['onPreview'];
   toolbarItems?: ToolboxParams['items'];
   toolbarPosition?: ToolboxParams['position'];
+  attachModifiers?: MoverParams['attachModifiers'];
 };
 
 export const ModuleBox = newComponent(`${Toolbox.tag || 'div'}.module_box`, function (_, params: Params) {
@@ -31,6 +32,7 @@ export const ModuleBox = newComponent(`${Toolbox.tag || 'div'}.module_box`, func
     vars: params.vars,
     varsToCSS: params.varsToCSS,
     prepareValues: params.prepareValues,
+    attachModifiers: params.attachModifiers,
     onSetupChange: function (values) {
       params.onSetupChange && params.onSetupChange(values);
       moverControls.update(200, values);
@@ -57,7 +59,7 @@ export const ModuleBox = newComponent(`${Toolbox.tag || 'div'}.module_box`, func
     },
     onSetupClick() {
       mover.show();
-    }
+    },
   });
 
   return toolbox;

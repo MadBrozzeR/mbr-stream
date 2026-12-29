@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { MadSocketClient } from 'madsocket';
 import { config } from './config';
-import { ObsMessage, ObsMessageData, ObsRequestData, ObsRequestResponseData, ObsRequestType, SceneItem } from './obs-socket-types';
+import { ObsMessage, ObsMessageData, ObsRequestData, ObsRequestResponseData, ObsRequestType, ObsTransform, SceneItem } from './obs-socket-types';
 
 const RECONNECT_DELAY = 10000;
 const REQUEST_DELAY = 1000;
@@ -53,10 +53,8 @@ type PendingRequest = {
 };
 
 type Listeners = {
-  scene?: (value: {
-    name: string;
-    items: SceneItem[];
-  }) => void;
+  scene?: (name: string, items: SceneItem[]) => void;
+  itemTransformed?: (transform: ObsTransform, id: number, scene: string) => void;
 }
 
 export class OBSSocket {
@@ -106,10 +104,7 @@ export class OBSSocket {
               }
               obsSocket.request('GetCurrentProgramScene', {}).then(function ({ currentProgramSceneName }) {
                 obsSocket.request('GetSceneItemList', { sceneName: currentProgramSceneName }).then(function (data) {
-                  obsSocket.listeners.scene?.({
-                    name: currentProgramSceneName,
-                    items: data.sceneItems,
-                  });
+                  obsSocket.listeners.scene?.(currentProgramSceneName, data.sceneItems);
                 });
               });
               break;
@@ -132,13 +127,18 @@ export class OBSSocket {
               obsSocket.send({ op: OP_VALUE.REQUEST_BATCH_RESPONSE, d: message.d });
               break;
             case OP_VALUE.EVENT:
-              switch (message.d.eventType) {
-                case 'CurrentProgramSceneChanged':
-                  const { sceneName } = message.d.eventData;
+              const { eventType, eventData } = message.d;
+              switch (eventType) {
+                case 'CurrentProgramSceneChanged': {
+                  const { sceneName } = eventData;
                   obsSocket.request('GetSceneItemList', { sceneName }).then(function ({ sceneItems }) {
-                    obsSocket.listeners.scene?.({ name: sceneName, items: sceneItems });
+                    obsSocket.listeners.scene?.(sceneName, sceneItems);
                   });
-                  break;
+                  break; }
+                case 'SceneItemTransformChanged': {
+                  const { sceneItemTransform, sceneItemId, sceneName } = eventData;
+                  obsSocket.listeners.itemTransformed?.(sceneItemTransform, sceneItemId, sceneName);
+                  break; }
               }
               break;
           }

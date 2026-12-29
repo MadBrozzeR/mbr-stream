@@ -20,6 +20,7 @@ export const Frame = newComponent('div.frame', function (_, { id }: Props) {
     title: 'Frame',
     component: this,
     vars: {
+      attach: '',
       width: '200px',
       height: '160px',
       bottom: '20px',
@@ -30,6 +31,12 @@ export const Frame = newComponent('div.frame', function (_, { id }: Props) {
       set(values);
     },
     onSetupChange: set,
+    attachModifiers: {
+      offsetX: -4,
+      offsetY: -4,
+      width: 8,
+      height: 8,
+    },
   }).node.appendChild(frameSvg.splux.node);
 
   set({ width: '200px', height: '160px' });

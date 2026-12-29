@@ -1,3 +1,11 @@
+type ObsTransformBounds = 'OBS_BOUNDS_NONE'
+  | 'OBS_BOUNDS_MAX_ONLY'
+  | 'OBS_BOUNDS_SCALE_TO_HEIGHT'
+  | 'OBS_BOUNDS_SCALE_TO_WIDTH'
+  | 'OBS_BOUNDS_SCALE_OUTER'
+  | 'OBS_BOUNDS_SCALE_INNER'
+  | 'OBS_BOUNDS_STRETCH';
+
 export type ObsTransform = {
   positionX: number;
   positionY: number;
@@ -8,7 +16,7 @@ export type ObsTransform = {
   sourceWidth: number;
   sourceHeight: number;
   alignment: number;
-  boundsType: string;
+  boundsType: ObsTransformBounds;
   boundsAlignment: number;
   boundsWidth: number;
   boundsHeight: number;
@@ -96,6 +104,17 @@ export type SceneItemRemovedEvent = {
   };
 };
 
+export type SceneItemEnableStateChangedEvent = {
+  eventType: 'SceneItemEnableStateChanged';
+  eventIntent: 128; // 1 << 7 (SceneItems)
+  eventData: {
+    sceneItemEnabled: boolean;
+    sceneItemId: number;
+    sceneName: string;
+    sceneUuid: string;
+  };
+};
+
 export type ObsRequestData = {
   GetSceneList: {};
   GetSceneItemList: { sceneName: string };
@@ -140,6 +159,7 @@ export type ObsEventPayload =
   | SceneItemCreatedEvent
   | SceneItemRemovedEvent
   | SceneItemListReindexedEvent
+  | SceneItemEnableStateChangedEvent
   | CurrentProgramSceneChangedEvent;
 
 export type ObsMessageData = {

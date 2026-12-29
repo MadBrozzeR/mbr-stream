@@ -1,4 +1,4 @@
-import type { StreamInfo, WSEvent } from '@common-types/ws-events';
+import type { StreamInfo, WSEvent, WSEventsMap } from '@common-types/ws-events';
 
 type Cast<T extends string, P extends {}> = {
   type: T;
@@ -12,6 +12,7 @@ export type Broadcast = {
   interfaceAction: 'chat-clear';
   showClip: { id: string; duration: number };
   info: string;
+  transform: WSEventsMap['transform'];
 };
 
 export function createCast<K extends keyof Broadcast> (type: K, payload: Broadcast[K]): Cast<K, Broadcast[K]> {

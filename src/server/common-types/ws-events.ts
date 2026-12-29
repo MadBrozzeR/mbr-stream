@@ -39,6 +39,13 @@ export type UserStore = {
   description: string;
 };
 
+export type BoundingBox = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
+
 export type ActionResult<D> = { result: true; data: D } | { result: false; reason: string };
 
 export type ChatCommand<T extends string = string> = {
@@ -59,6 +66,7 @@ export type WSEventsMap = {
   moduleSetup: { module: string; setup: Record<string, string> | null; };
   showClip: { id: string, duration: number; };
   info: string;
+  transform: Record<string, BoundingBox>;
 };
 
 export type WSEvents = {

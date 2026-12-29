@@ -5,7 +5,8 @@ import { Logger } from 'mbr-logger';
 import type { RequestParams, RequestUrl, RESTMethod, Notification, CommandGroup } from './types';
 import { config } from './config';
 import type { BadgeInfo, EventSubMessageMap, EventSubNotification, EventSubType } from './common-types/eventsub-types';
-import type { ActionResult, BadgeData, BadgeStore } from './common-types/ws-events';
+import type { ActionResult, BadgeData, BadgeStore, BoundingBox } from './common-types/ws-events';
+import { ObsTransform } from './obs-socket-types';
 
 export function jsonToUrlEncoded<D extends RequestParams> (data: D) {
   let result = '';
@@ -270,4 +271,114 @@ export function getActionResponse <R>(promise: Promise<R>): Promise<ActionResult
       ) ? error.data.message : '';
       return { result: false as const, reason };
     });
+}
+
+function getAnchorOffset (alignment: number, width: number, height: number) {
+  let offsetX = 0;
+  let offsetY = 0;
+
+  if (alignment & 1) {
+    // keep;
+  } else if (alignment & 2) {
+    offsetX = -width;
+  } else {
+    offsetX = -width / 2;
+  }
+
+  if (alignment & 4) {
+    // keep;
+  } else if (alignment & 8) {
+    offsetY = -height;
+  } else {
+    offsetY = -height / 2;
+  }
+
+  return { offsetX, offsetY };
+}
+
+export function getSceneItemBox (transform: ObsTransform): BoundingBox {
+  const { scaleX, scaleY } = transform;
+  const baseWidth = transform.width - (transform.cropLeft + transform.cropRight) * scaleX;
+  const baseHeight = transform.height - (transform.cropTop + transform.cropBottom) * scaleY;
+
+  let left = transform.positionX;
+  let top = transform.positionY;
+  let width = 0;
+  let height = 0;
+  let boundingWidth = baseWidth;
+  let boundingHeight = baseHeight;
+
+  if (transform.boundsType === 'OBS_BOUNDS_NONE') {
+    width = baseWidth;
+    height = baseHeight;
+  } else {
+    // const boundsAnchor = getAnchorOffset(transform.boundsAlignment, transform.boundsWidth, transform.boundsHeight);
+    boundingWidth = transform.boundsWidth;
+    boundingHeight = transform.boundsHeight;
+    // left = left + boundsAnchor.offsetX;
+    // top = top + boundsAnchor.offsetY;
+
+    switch (transform.boundsType) {
+      case 'OBS_BOUNDS_STRETCH': {
+        width = transform.boundsWidth;
+        height = transform.boundsHeight;
+        break; }
+      case 'OBS_BOUNDS_SCALE_TO_WIDTH': {
+        width = transform.boundsWidth;
+        height = width / baseWidth * baseHeight;
+        height = transform.cropToBounds ? Math.min(height, transform.boundsHeight) : height;
+        break; }
+      case 'OBS_BOUNDS_SCALE_TO_HEIGHT': {
+        height = transform.boundsHeight;
+        width = height / baseHeight * baseWidth;
+        width = transform.cropToBounds ? Math.min(width, transform.boundsWidth) : width;
+        break; }
+      case 'OBS_BOUNDS_SCALE_INNER': {
+        const scale = Math.min(transform.boundsWidth / baseWidth, transform.boundsHeight / baseHeight);
+        width = baseWidth * scale;
+        height = baseHeight * scale;
+        break; }
+      case 'OBS_BOUNDS_SCALE_OUTER': {
+        const scale = Math.max(transform.boundsWidth / baseWidth, transform.boundsHeight / baseHeight);
+        width = baseWidth * scale;
+        height = baseHeight * scale;
+
+        if (transform.cropToBounds) {
+          width = Math.min(width, transform.boundsWidth);
+          height = Math.min(height, transform.boundsHeight);
+        }
+        break; }
+      case 'OBS_BOUNDS_MAX_ONLY': {
+        const scale = Math.min(transform.boundsWidth / baseWidth, transform.boundsHeight / baseHeight, 1);
+        width = baseWidth * scale;
+        height = baseHeight * scale;
+        break; }
+    }
+
+    if (width != boundingWidth) {
+      if (transform.boundsAlignment & 1) {
+        // keep;
+      } else if (transform.boundsAlignment & 2) {
+        left += boundingWidth - width;
+      } else {
+        left += (boundingWidth - width) / 2;
+      }
+    }
+
+    if (height != boundingHeight) {
+      if (transform.boundsAlignment & 4) {
+        // keep;
+      } else if (transform.boundsAlignment & 8) {
+        top += boundingHeight - height;
+      } else {
+        top += (boundingHeight - height) / 2;
+      }
+    }
+  }
+
+  const positionOffset = getAnchorOffset(transform.alignment, boundingWidth, boundingHeight);
+  left += positionOffset.offsetX;
+  top += positionOffset.offsetY;
+
+  return { left, top, width, height };
 }

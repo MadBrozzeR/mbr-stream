@@ -69,7 +69,6 @@ export const startWebSocket = function (host: Host) {
     switch (message.type) {
       case 'notification':
         host.cast('eventSubEvent', message.payload);
-        // console.log(message.payload);
         break;
 
       case 'streamInfo':
@@ -90,6 +89,10 @@ export const startWebSocket = function (host: Host) {
 
       case 'showClip':
         host.cast('showClip', message.payload);
+        break;
+
+      case 'transform':
+        host.cast('transform', message.payload);
         break;
     }
   }, function (_, send) {

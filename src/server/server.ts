@@ -1,12 +1,12 @@
 import type { Request } from 'mbr-serv-request';
 import { requestUserGrantToken } from './auth';
 import { config } from './config';
-import { getActionResponse, getGroupFromBadges, getStringRecord, getUserBadges, isEventSubMessageType, isEventSubNotificationType, isKeyOf } from './utils';
+import { getActionResponse, getGroupFromBadges, getSceneItemBox, getStringRecord, getUserBadges, isEventSubMessageType, isEventSubNotificationType, isKeyOf } from './utils';
 import { api } from './api';
 import { startWSClient, startWSServer } from './ws';
 import { OBSSocket } from './obs-socket';
 import { createPolling, dataStorage, dataStorageKeys, getStreamInfo, getUserInfo, getUserInfoWithReconnect } from './api-wrappers';
-import type { WSIncomeEvent, BadgeStore, WSEvent, ChatCommand, WSIncomeEventResponse, WSIncomeEventActions } from './common-types/ws-events';
+import type { WSIncomeEvent, BadgeStore, WSEvent, ChatCommand, WSIncomeEventResponse, WSIncomeEventActions, WSEventsMap } from './common-types/ws-events';
 import { downloadResources, PRELOAD_RESOURCES } from './resource-downloader';
 import { COMMAND_CONFIG, CommandProcessor } from './chat-commands';
 import type { SendChatMessageRequest } from './types';
@@ -18,9 +18,29 @@ const MODULES_ROOT = __dirname + '/../../node_modules/';
 
 const wsServer = startWSServer();
 const obsSocket = new OBSSocket(config.obsWebSocket, config.obsPassword);
-obsSocket.on({ scene(data) {
-  console.log(5555555, data);
-} }).connect();
+const sceneItemMap: Record<number, string> = {};
+
+obsSocket.on({
+  scene(sceneName, items) {
+    const transform: WSEventsMap['transform'] = {};
+
+    items.forEach(function (item) {
+      const name = sceneName + '/' + item.sourceName;
+      sceneItemMap[item.sceneItemId] = name;
+      transform[name] = getSceneItemBox(item.sceneItemTransform);
+    });
+
+    wsServer.sendData({ type: 'transform', payload: transform });
+  },
+  itemTransformed(transform, id) {
+    const itemName = sceneItemMap[id];
+    if (!itemName) {
+      return;
+    }
+
+    wsServer.sendData({ type: 'transform', payload: { [itemName]: getSceneItemBox(transform) } })
+  }
+}).connect();
 
 const streamInfoPolling = config.startChat ? createPolling(120000, getStreamInfo, function (streamInfo) {
   wsServer.sendData({ type: 'streamInfo', payload: streamInfo });

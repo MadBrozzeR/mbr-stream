@@ -6,6 +6,13 @@ import { getDashName, isKeyOf, splitByFirst } from '/@client/utils/utils';
 import type { Values } from '/@client/type';
 import { ParamsDialog } from './params-dialog';
 
+type AttachModifiers = {
+  offsetX?: number;
+  offsetY?: number;
+  width?: number;
+  height?: number;
+};
+
 type Props = {
   id: string;
   title?: string | undefined;
@@ -15,6 +22,7 @@ type Props = {
   prepareValues?: ((values: Values) => Values) | undefined;
   onPreview?: ((values: Values) => void) | undefined;
   component: Splux<HTMLElement, any>;
+  attachModifiers?: AttachModifiers | undefined;
 };
 
 const STYLES = {
@@ -134,6 +142,7 @@ export const Mover = newComponent(`${ParamsDialog.tag}.mover`, function (_, {
   onSetupChange,
   onPreview,
   prepareValues,
+  attachModifiers = {},
 }: Props) {
   const host = this.host;
   const cssPropertyNames = varsToCSS ? Object.assign({}, DEFAULT_VARS_CSS, varsToCSS) : DEFAULT_VARS_CSS;
@@ -193,12 +202,31 @@ export const Mover = newComponent(`${ParamsDialog.tag}.mover`, function (_, {
   setAnimation(true);
 
   this.tuneIn(function (data) {
-    if (isCast('hashStateChange', data) && id in data.payload) {
+    if (isCast('hashStateChange', data)) {
+      if (!(id in data.payload)) {
+        return;
+      }
       const prevValues = currentVars === initialValues ? undefined : currentVars;
       currentVars = data.payload[id] || initialValues;
       onSetupChange && onSetupChange(currentVars);
       dialog.set(currentVars);
       applyVars(currentVars, cssPropertyNames, component, prevValues);
+    } else if (isCast('transform', data)) {
+      const box = currentVars['attach'] && data.payload[currentVars['attach']];
+      if (!box) return;
+
+      console.log(4444444, attachModifiers);
+      const newParams: Values = Object.assign({}, currentVars, {
+        left: box.left + (attachModifiers.offsetX || 0) + 'px',
+        top: box.top + (attachModifiers.offsetY || 0) + 'px',
+        width: box.width + (attachModifiers.width || 0) + 'px',
+        height: box.height + (attachModifiers.height || 0) + 'px',
+        right: '',
+        bottom: '',
+      });
+      urlState.set(id, newParams);
+
+      // console.log(currentVars, data.payload);
     }
   });
 
