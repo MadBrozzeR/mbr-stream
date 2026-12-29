@@ -8,8 +8,10 @@ import type { EventSubMessageMap } from './common-types/eventsub-types';
 import { consoleLogOptimized, isEventSubMessageType } from './utils';
 import type { WSEvents, WSIncomeEvent } from './common-types/ws-events';
 import { List } from './list';
+import { throttle } from './throttler';
 
 const EVENTSUB_URL = 'wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30';
+const THROTTLER_DELAY = 200;
 // const EVENTSUB_URL = 'ws://localhost:8955/';
 
 const logger = new Logger(config.eventSubLog, {
@@ -221,9 +223,10 @@ export function startWSServer () {
 
   const clients = new List<Client>();
   const listeners = new List<Listener>();
+  const throttler: Record<string, ReturnType<typeof throttle<WSEvents>>> = {};
 
   setInterval(function () {
-    ifc.sendData({ type: 'keepalive', payload: {} })
+    ifc.sendData({ type: 'keepalive', payload: {} });
   }, 45000);
 
   const ws = new MadSocket({
@@ -270,8 +273,14 @@ export function startWSServer () {
       });
     },
     sendData(data: WSEvents, conditions?: SendConditions) {
-      console.log('WS Server -> Client:', data);
-      this.send(JSON.stringify(data), conditions);
+      const type = data.type;
+      if (!throttler[type]) {
+        throttler[type] = throttle<WSEvents>(THROTTLER_DELAY, function (value) {
+          console.log('WS Server -> Client:', value);
+          ifc.send(JSON.stringify(value), conditions);
+        });
+      }
+      throttler[type](data);
     },
     listen(listener: Listener) {
       listeners.add(listener);
