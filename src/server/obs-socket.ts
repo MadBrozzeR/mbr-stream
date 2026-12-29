@@ -89,7 +89,7 @@ export class OBSSocket {
             [K in keyof ObsMessageData]: ObsMessage<K>
           }[keyof ObsMessageData] = JSON.parse(messageBuffer.toString());
 
-          console.log(4444444, JSON.stringify(message, null, 2));
+          // console.log(JSON.stringify(message, null, 2));
 
           switch (message.op) {
             case OP_VALUE.HELLO:
@@ -114,7 +114,6 @@ export class OBSSocket {
 
               if (pendingRequest) {
                 clearTimeout(pendingRequest.timeout);
-                // const action = pendingRequest[requestType];
                 if (requestStatus.result && requestType === pendingRequest.type) {
                   pendingRequest.resolve(responseData);
                 } else {

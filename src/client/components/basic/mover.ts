@@ -215,7 +215,6 @@ export const Mover = newComponent(`${ParamsDialog.tag}.mover`, function (_, {
       const box = currentVars['attach'] && data.payload[currentVars['attach']];
       if (!box) return;
 
-      console.log(4444444, attachModifiers);
       const newParams: Values = Object.assign({}, currentVars, {
         left: box.left + (attachModifiers.offsetX || 0) + 'px',
         top: box.top + (attachModifiers.offsetY || 0) + 'px',
@@ -225,8 +224,6 @@ export const Mover = newComponent(`${ParamsDialog.tag}.mover`, function (_, {
         bottom: '',
       });
       urlState.set(id, newParams);
-
-      // console.log(currentVars, data.payload);
     }
   });
 

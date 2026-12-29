@@ -312,11 +312,8 @@ export function getSceneItemBox (transform: ObsTransform): BoundingBox {
     width = baseWidth;
     height = baseHeight;
   } else {
-    // const boundsAnchor = getAnchorOffset(transform.boundsAlignment, transform.boundsWidth, transform.boundsHeight);
     boundingWidth = transform.boundsWidth;
     boundingHeight = transform.boundsHeight;
-    // left = left + boundsAnchor.offsetX;
-    // top = top + boundsAnchor.offsetY;
 
     switch (transform.boundsType) {
       case 'OBS_BOUNDS_STRETCH': {

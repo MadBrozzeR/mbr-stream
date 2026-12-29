@@ -30,7 +30,6 @@ export function wsConnect (
 
   ws.onmessage = function (event) {
     const data: WSEvents = JSON.parse(event.data);
-    // console.log(data);
     handler(data);
   };
   ws.onclose = function (event) {
