@@ -28,6 +28,7 @@ obsSocket.on({
       const name = sceneName + '/' + item.sourceName;
       sceneItemMap[item.sceneItemId] = name;
       transform[name] = getSceneItemBox(item.sceneItemTransform);
+      transform[name].visible = item.sceneItemEnabled;
     });
 
     wsServer.sendData({ type: 'transform', payload: transform });
@@ -39,7 +40,15 @@ obsSocket.on({
     }
 
     wsServer.sendData({ type: 'transform', payload: { [itemName]: getSceneItemBox(transform) } })
-  }
+  },
+  itemVisibilityChange(value, id) {
+    const itemName = sceneItemMap[id];
+    if (!itemName) {
+      return;
+    }
+
+    wsServer.sendData({ type: 'visibility', payload: { [itemName]: { visible: value } } });
+  },
 }).connect();
 
 const streamInfoPolling = config.startChat ? createPolling(120000, getStreamInfo, function (streamInfo) {

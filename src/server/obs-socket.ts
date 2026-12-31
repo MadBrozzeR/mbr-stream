@@ -55,6 +55,7 @@ type PendingRequest = {
 type Listeners = {
   scene?: (name: string, items: SceneItem[]) => void;
   itemTransformed?: (transform: ObsTransform, id: number, scene: string) => void;
+  itemVisibilityChange?: (value: boolean, id: number, scene: string) => void;
 }
 
 export class OBSSocket {
@@ -137,6 +138,10 @@ export class OBSSocket {
                 case 'SceneItemTransformChanged': {
                   const { sceneItemTransform, sceneItemId, sceneName } = eventData;
                   obsSocket.listeners.itemTransformed?.(sceneItemTransform, sceneItemId, sceneName);
+                  break; }
+                case 'SceneItemEnableStateChanged': {
+                  const { sceneItemEnabled, sceneItemId, sceneName } = eventData;
+                  obsSocket.listeners.itemVisibilityChange?.(sceneItemEnabled, sceneItemId, sceneName);
                   break; }
               }
               break;

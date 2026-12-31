@@ -46,6 +46,10 @@ export type BoundingBox = {
   height: number;
 };
 
+export type SceneItemVisibility = {
+  visible?: boolean;
+};
+
 export type ActionResult<D> = { result: true; data: D } | { result: false; reason: string };
 
 export type ChatCommand<T extends string = string> = {
@@ -66,7 +70,8 @@ export type WSEventsMap = {
   moduleSetup: { module: string; setup: Record<string, string> | null; };
   showClip: { id: string, duration: number; };
   info: string;
-  transform: Record<string, BoundingBox>;
+  transform: Record<string, BoundingBox & SceneItemVisibility>;
+  visibility: Record<string, SceneItemVisibility>;
 };
 
 export type WSEvents = {

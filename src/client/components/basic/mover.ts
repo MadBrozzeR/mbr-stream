@@ -45,6 +45,10 @@ const STYLES = {
         '0.2s height ease-in-out',
       ].join(','),
     },
+
+    '-hidden .toolbox--content': {
+      display: 'none',
+    },
   },
 
   '.mover_controls': {
@@ -70,6 +74,7 @@ const MUTUALLY_EXCLUSIVE: Record<string, string> = {
 
 const CLASS_NAME = 'mover_props';
 const DEFAULT_VARS: Record<string, string> = {
+  visible: 'true',
   top: '',
   right: '',
   bottom: '',
@@ -100,12 +105,12 @@ function adoptPosition (oldValues: Values, newValues: Values, element: Splux<HTM
 }
 
 function applyVars (
-  vars: Values | undefined,
+  vars: Values,
   cssPropertyNames: Record<string, string>,
   element: Splux<HTMLElement, Host>,
-  prevVars?: Values
+  prevVars?: Values | undefined,
 ) {
-  const newPosition = (prevVars && vars) ? adoptPosition(prevVars, vars, element) : vars;
+  const newPosition = prevVars ? adoptPosition(prevVars, vars, element) : vars;
   for (const key in newPosition) if (newPosition[key] !== undefined) {
     const name = cssPropertyNames[key] || key;
     element.node.style.setProperty(name, newPosition[key]);
@@ -114,6 +119,13 @@ function applyVars (
     window.requestAnimationFrame(function () {
       applyVars(vars, cssPropertyNames, element);
     });
+  }
+  if (!prevVars || vars['visible'] !== prevVars['visible']) {
+    if (vars['visible'] === 'false') {
+      element.node.classList.add('mover_props-hidden');
+    } else {
+      element.node.classList.remove('mover_props-hidden');
+    }
   }
 }
 
@@ -222,6 +234,16 @@ export const Mover = newComponent(`${ParamsDialog.tag}.mover`, function (_, {
         height: box.height + (attachModifiers.height || 0) + 'px',
         right: '',
         bottom: '',
+      });
+      if ('visible' in box) {
+        newParams['visible'] = box.visible.toString();
+      }
+      urlState.set(id, newParams);
+    } else if (isCast('visibilityChange', data)) {
+      const visibilityChange = currentVars['attach'] && data.payload[currentVars['attach']];
+      if (!visibilityChange) return;
+      const newParams: Values = Object.assign({}, currentVars, {
+        visible: (visibilityChange.visible || false).toString(),
       });
       urlState.set(id, newParams);
     }

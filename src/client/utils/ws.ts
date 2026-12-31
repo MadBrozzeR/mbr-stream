@@ -93,6 +93,10 @@ export const startWebSocket = function (host: Host) {
       case 'transform':
         host.cast('transform', message.payload);
         break;
+
+      case 'visibility':
+        host.cast('visibilityChange', message.payload);
+        break;
     }
   }, function (_, send) {
     host.wsSend = function (message) {

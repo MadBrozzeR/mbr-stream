@@ -13,6 +13,7 @@ export type Broadcast = {
   showClip: { id: string; duration: number };
   info: string;
   transform: WSEventsMap['transform'];
+  visibilityChange: WSEventsMap['visibility'];
 };
 
 export function createCast<K extends keyof Broadcast> (type: K, payload: Broadcast[K]): Cast<K, Broadcast[K]> {
